@@ -312,6 +312,8 @@ int main(int argc, char** argv) {
     std::string play_id, page_id;
     bool big_picture = false;
     bool force_wizard = false;
+    bool prepare_mode = false;
+    std::string game_path;
     std::vector<std::string> extra;  // (after --: the game's)
     int width = 980, height = 660;
     bool sized = false;  // (--size: exactly that, as the pictures for a test are)
@@ -340,6 +342,24 @@ int main(int argc, char** argv) {
             big_picture = true;
         } else if (std::strcmp(argv[i], "--wizard") == 0) {
             force_wizard = true;
+        } else if (std::strcmp(argv[i], "--prepare") == 0) {
+            prepare_mode = true;
+        } else if (std::strcmp(argv[i], "--game") == 0 && i + 1 < argc) {
+            game_path = argv[++i];
+        } else if (std::strncmp(argv[i], "--game=", 7) == 0) {
+            game_path = argv[i] + 7;
+        }
+    }
+    // (RecompLauncher's setup step: no window, progress lines, 0 when the game is ready)
+    if (prepare_mode) {
+        return spf2t_wizard::prepare(game_path);
+    }
+    // (--game PATH: the player's ROM set passed on the command line, as launchers and shortcuts do)
+    if (!game_path.empty()) {
+        std::string error;
+        if (!spf2t_wizard::install(game_path, error)) {
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, LAUNCHER_GAME_NAME, error.c_str(), nullptr);
+            return 1;
         }
     }
     // The setup wizard first when the internal ROM or the game program is missing (or with --wizard): when it

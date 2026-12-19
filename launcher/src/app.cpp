@@ -151,6 +151,11 @@ std::filesystem::path system_folder(const char* game_name) {
 // The player's folder for a game (or a collection): named by it, in user/ beside the launcher in portable mode
 // (folders.h), or the folder a variable names (tests)
 std::filesystem::path player_folder(const char* name, const char* home_env) {
+    // (RecompLauncher gives the game its data folder: everything the launcher and the game make stays in it,
+    // and it wins over portable mode)
+    if (const char* data = std::getenv("RECOMPLAUNCHER_DATA"); data && *data) {
+        return std::filesystem::u8path(data);
+    }
     if (const char* home = home_env && *home_env ? std::getenv(home_env) : nullptr; home && *home) {
         return home;
     }

@@ -105,8 +105,13 @@ Paths paths() {
     const char* base = SDL_GetBasePath();
     const fs::path program = base ? fs::u8path(base) : fs::current_path();
     p.install = recomp::InstallFolder(program);
-    p.romDir = p.install / "rom" / "puzzle_fighter";
-    if (const char* home = std::getenv(FORK_HOME_ENV); home && *home) {
+    // (RecompLauncher gives the game its data folder: everything the launcher and the game make stays in it,
+    // and it wins over portable mode)
+    const char* data = std::getenv("RECOMPLAUNCHER_DATA");
+    const bool recompData = data && *data;
+    if (recompData) {
+        p.player = fs::u8path(data);
+    } else if (const char* home = std::getenv(FORK_HOME_ENV); home && *home) {
         p.player = fs::u8path(home);
     } else if (const fs::path portable = recomp::PortableFolder(p.install); !portable.empty()) {
         p.player = portable / fs::u8path(recomp::FolderName(kGameName));
@@ -116,6 +121,8 @@ Paths paths() {
         p.player = pref ? fs::u8path(pref) : p.install / "user" / fs::u8path(name);
         SDL_free(pref);
     }
+    // (under RecompLauncher the installed ROM lives in the data folder too; otherwise beside the launcher, as before)
+    p.romDir = recompData ? p.player / "rom" / "puzzle_fighter" : p.install / "rom" / "puzzle_fighter";
     p.launcherIni = p.player / "launcher.ini";
     return p;
 }
@@ -186,6 +193,45 @@ const char* const kGameExe =
 bool game_ready() {
     std::error_code ec;
     return fs::is_regular_file(paths().install / kGameExe, ec);
+}
+
+// --- The windowless setup step RecompLauncher runs (--prepare): what identifies this launcher build and the
+// marker it leaves beside the installed ROM when the game is in place ---
+
+std::string build_signature() {
+    std::error_code ec;
+#ifdef _WIN32
+    wchar_t buffer[MAX_PATH * 4];
+    const DWORD length = GetModuleFileNameW(nullptr, buffer, static_cast<DWORD>(sizeof buffer / sizeof buffer[0]));
+    const fs::path self(buffer, buffer + length);
+#else
+    const fs::path self = fs::read_symlink("/proc/self/exe", ec);
+#endif
+    const auto size = fs::file_size(self, ec);
+    const auto when = fs::last_write_time(self, ec).time_since_epoch().count();
+    return std::to_string(size) + ":" + std::to_string(static_cast<long long>(when));
+}
+
+fs::path install_marker() {
+    return paths().romDir / "installed.txt";
+}
+
+std::string read_marker(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    std::string line;
+    std::getline(in, line);
+    while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) {
+        line.pop_back();
+    }
+    return line;
+}
+
+bool write_marker(const fs::path& path, const std::string& text) {
+    std::error_code ec;
+    fs::create_directories(path.parent_path(), ec);
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out << text << "\n";
+    return static_cast<bool>(out);
 }
 
 // --- Building the game (the port in ../cps2recomp, with its changes) ---
@@ -513,6 +559,102 @@ ImVec4 rgb(float r, float g, float b, float a = 1.0f) {
 }  // namespace
 
 namespace spf2t_wizard {
+
+int prepare(const std::string& game) {
+    const Paths p = paths();
+    auto say = [](const std::string& line) {
+        std::fputs(line.c_str(), stdout);
+        std::fputc('\n', stdout);
+        std::fflush(stdout);
+    };
+    std::string installedRom;
+    const bool hasCopy = !game.empty();
+    if (hasCopy) {
+        say("progress 0.1 Checking your ROM set");
+        const RomCheck check = check_rom(game);
+        if (!check.ok) {
+            say(check.error.empty()
+                    ? "wrong-input game The archive does not contain the Super Puzzle Fighter II Turbo ROM set (spf2t or spf2ta). Check that every file inside is intact."
+                    : "wrong-input game This file cannot be read as a ROM archive. Pick your spf2t.zip or spf2ta.zip (.zip, .7z or .rar).");
+            return 2;
+        }
+        say("progress 0.3 Installing your ROM set");
+        std::string message;
+        fs::path dest;
+        if (!install_rom(game, message, dest)) {
+            say("Could not copy the ROM set into the game's data folder. Check the free space and try again.");
+            return 1;
+        }
+        installedRom = dest.u8string();
+    } else if (!find_installed(installedRom)) {
+        say("No ROM set is installed. Run setup again and pick your spf2t.zip.");
+        return 1;
+    }
+
+    const fs::path marker = install_marker();
+    const std::string signature = build_signature();
+    if (!hasCopy && game_ready() && read_marker(marker) == signature) {
+        // (keep launcher.ini pointed at the installed set, in case it changed)
+        std::error_code ec;
+        fs::create_directories(p.player, ec);
+        recomp::Ini ini(p.launcherIni);
+        ini.load();
+        if (ini.get("game", "rom") != installedRom) {
+            ini.set("game", "rom", installedRom);
+            ini.save();
+        }
+        say("progress 1 Already built");
+        return 0;
+    }
+
+    say("progress 0.5 Installing the game");
+    std::error_code ec;
+    fs::remove(marker, ec);  // (a run cut short must never look finished)
+    BuildResult result;
+    bool embedded = false;
+#ifdef _WIN32
+    embedded = install_embedded_game(p.install, result, nullptr);
+#endif
+    if (!embedded) {
+        result = build_game(p.install, nullptr);
+    }
+    if (!result.ok) {
+        say("Could not install the game program.");
+        return 1;
+    }
+    std::error_code extra;
+    fs::create_directories(p.player, extra);
+    recomp::Ini ini(p.launcherIni);
+    ini.load();
+    ini.set("game", "rom", installedRom);
+    if (!ini.save()) {
+        say("Could not write launcher.ini in the game's data folder.");
+        return 1;
+    }
+    if (!write_marker(marker, signature)) {
+        say("Could not write the setup marker in the game's data folder.");
+        return 1;
+    }
+    say("progress 1 Ready");
+    return 0;
+}
+
+bool install(const std::string& game, std::string& error) {
+    const RomCheck check = check_rom(game);
+    if (!check.ok) {
+        error = check.error.empty()
+                    ? "The archive does not contain the Super Puzzle Fighter II Turbo ROM set (spf2t or spf2ta). Check that every file inside is intact."
+                    : "Cannot read that file as a ROM archive. Pick your spf2t.zip or spf2ta.zip (.zip, .7z or .rar).";
+        return false;
+    }
+    std::string message;
+    fs::path installed;
+    if (!install_rom(game, message, installed)) {
+        error = "Could not copy the ROM set into the game's folder.";
+        return false;
+    }
+    return true;
+}
 
 bool ready() {
     std::string path;
