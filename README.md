@@ -1,68 +1,68 @@
 # PuzzleRecomp — SPF2T Launcher Fork
 
-Launcher per **Super Puzzle Fighter II Turbo** (port nativo CPS-2) in un solo eseguibile Windows:
-un wizard di configurazione iniziale più le pagine del launcher standard.
+Launcher for **Super Puzzle Fighter II Turbo** (native CPS-2 port) in one Windows executable:
+a first-run setup wizard plus the pages of the standard launcher.
 
-Il wizard ha 3 passi:
-1. **ROM**: scegli il tuo file `spf2t.zip` (o `spf2ta.zip`); viene copiato in `build\rom\puzzle_fighter\`.
-2. **Controllo CRC**: verifica i file della ROM senza mostrare la lista.
-3. **Compila**: compila il gioco con le modifiche del progetto e copia `puzzle_fighter.exe` e le DLL accanto al launcher.
+The wizard has 3 steps:
+1. **ROM**: choose your `spf2t.zip` (or `spf2ta.zip`) file; it is copied to `build\rom\puzzle_fighter\`.
+2. **CRC check**: verifies the ROM files without showing the file list.
+3. **Build**: builds the game with the project's changes and copies `puzzle_fighter.exe` and the DLLs beside the launcher.
 
-Quando la ROM e il gioco sono pronti, il wizard si chiude e si apre la prima pagina del launcher:
-**Game** (Play e Play Online), **Game Settings** (ROM, display, audio, opzioni della lavagna),
-**Settings** (lingua, avvio, file, log, funzioni del gioco) e **Controllers**.
-Con `--wizard` il wizard si riapre. La ROM non è inclusa: serve una tua copia legale.
+When the ROM and game are ready, the wizard closes and the first launcher page opens:
+**Game** (Play and Play Online), **Game Settings** (ROM, display, sound, board options),
+**Settings** (language, startup, files, log, game features) and **Controllers**.
+Use `--wizard` to open the wizard again. The ROM is not included: you need your own legal copy.
 
-## Contenuto
+## Contents
 
-- `launcher/` — sorgenti del launcher fork (wizard, pagine, risorse)
-- `deps/cps2recomp/` — sorgenti necessari per compilare il launcher (launcher condiviso, `recomp-common`, `machine`, descrizione/controllo ROM)
-- `CMakeLists.txt`, `build.ps1` — build
+- `launcher/` — fork launcher sources (wizard, pages, assets)
+- `deps/cps2recomp/` — sources needed to build the launcher (shared launcher, `recomp-common`, `machine`, ROM description/check)
+- `CMakeLists.txt`, `build.ps1` — build files
 - `LICENSE`, `THIRD_PARTY_NOTICES.md`
 
-## Requisiti
+## Requirements
 
-- Windows con PowerShell
-- Toolchain `.tools` con:
-  - `w64devkit` (compilatore, CMake, Ninja)
-  - `SDL3` per `x86_64-w64-mingw32`
+- Windows with PowerShell
+- `.tools` toolchain with:
+  - `w64devkit` (compiler, CMake, Ninja)
+  - `SDL3` for `x86_64-w64-mingw32`
   - `zlib`
-- Git Bash in `C:\Program Files\Git\bin\bash.exe` (serve al wizard per compilare il gioco)
-- Il progetto completo `cps2recomp` (per il passo **Compila** del wizard) nella cartella superiore o in una cartella vicina
+- Git Bash in `C:\Program Files\Git\bin\bash.exe` (used by the wizard to build the game)
+- The full `cps2recomp` project (for the wizard's **Build** step), in the parent folder or a nearby folder
 
-`build.ps1` cerca `.tools` in `RECOMP_TOOLS`, nella cartella del clone, in quella superiore o in `.tools` di una cartella vicina.
+`build.ps1` looks for `.tools` in `RECOMP_TOOLS`, in the clone folder, in its parent folder, or in a nearby folder's `.tools`.
 
-## Compilare
+## Build
 
 ```powershell
 .\build.ps1
 ```
 
-Lo script configura CMake nella cartella temporanea (scarica da solo ImGui, Inter, stb e libarchive se non trova una cache) e scrive in `build\`:
+The script configures CMake in a temp folder (it downloads ImGui, Inter, stb and libarchive by itself if no cache is found) and writes to `build\`:
 
 - `spf2t-launcher-fork.exe`
 - `SDL3.dll`
 - `libzlib1.dll`
 
-Per usare una toolchain in una posizione diversa:
+To use a toolchain in a different location:
 
 ```powershell
-$env:RECOMP_TOOLS = "C:\percorso\.tools"
+$env:RECOMP_TOOLS = "C:\path\.tools"
 .\build.ps1
 ```
 
-## Avvio
+## Run
 
 ```powershell
 .\build\spf2t-launcher-fork.exe
 ```
 
-Se ROM o gioco mancano, parte il wizard. Dopo la compilazione si apre il launcher. Per rivedere il wizard:
+If the ROM or game is missing, the wizard starts. The launcher opens after the build. To see the wizard again:
 
 ```powershell
 .\build\spf2t-launcher-fork.exe --wizard
 ```
 
-## Licenza
+## License
 
-GPL-3.0-only. Vedi `LICENSE` e `THIRD_PARTY_NOTICES.md`. Non affiliato con Capcom.
+GPL-3.0-only. See `LICENSE` and `THIRD_PARTY_NOTICES.md`. Not affiliated with Capcom.
