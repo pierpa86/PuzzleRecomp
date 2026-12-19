@@ -35,15 +35,14 @@ set(WORK_ROOT "${CMAKE_SOURCE_DIR}/work" CACHE PATH "With GAMES: where their gen
 
 # (macOS: 3.4.16 or later. 3.4.14's Metal GPU device takes a frame's fence still being worked on for one signalled, so
 # after the first frames every picture is skipped and the window stays black while the game runs and sounds)
+if(DEFINED ENV{RECOMP_SDL3_DIR} AND EXISTS "$ENV{RECOMP_SDL3_DIR}/SDL3Config.cmake")
+    set(SDL3_DIR "$ENV{RECOMP_SDL3_DIR}" CACHE PATH "" FORCE)
+endif()
 if (APPLE)
     find_package(SDL3 3.4.16 REQUIRED CONFIG)
 else ()
     find_package(SDL3 REQUIRED CONFIG)
 endif ()
-set(ZLIB_USE_STATIC_LIBS ON)
-if(DEFINED ENV{RECOMP_SDL3_DIR} AND EXISTS "$ENV{RECOMP_SDL3_DIR}/SDL3Config.cmake")
-    set(SDL3_DIR "$ENV{RECOMP_SDL3_DIR}" CACHE PATH "" FORCE)
-endif()
 set(ZLIB_USE_STATIC_LIBS ON)
 unset(ZLIB_LIBRARY CACHE)
 unset(ZLIB_LIBRARY_RELEASE CACHE)

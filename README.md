@@ -6,7 +6,7 @@ a first-run setup wizard plus the pages of the standard launcher.
 The wizard has 3 steps:
 1. **ROM**: choose your `spf2t.zip` (or `spf2ta.zip`) file; it is copied to `build\rom\puzzle_fighter\`.
 2. **CRC check**: verifies the ROM files without showing the file list.
-3. **Build**: builds the game with the project's changes and copies `puzzle_fighter.exe` beside the launcher.
+3. **Build**: writes `puzzle_fighter.exe` beside the launcher. The release launcher includes the game inside itself, so it needs no project, toolchain or DLL. A source build is used only when the launcher is built without an included game.
 
 When the ROM and game are ready, the wizard closes and the first launcher page opens:
 **Game** (Play and Play Online), **Game Settings** (ROM, display, sound, board options),

@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -264,8 +265,54 @@ struct BuildResult {
     std::string message;
 };
 
+#ifdef _WIN32
+// The game exe included as a Windows resource inside this launcher
+bool install_embedded_game(const fs::path& install, BuildResult& result, const std::function<void(const std::string&)>& onLog) {
+    HMODULE self = GetModuleHandleW(nullptr);
+    HRSRC res = self ? FindResourceW(self, MAKEINTRESOURCEW(101), MAKEINTRESOURCEW(10)) : nullptr;
+    if (!res) {
+        return false;
+    }
+    HGLOBAL loaded = LoadResource(self, res);
+    const void* data = loaded ? LockResource(loaded) : nullptr;
+    const DWORD size = SizeofResource(self, res);
+    if (!data || size == 0) {
+        return false;
+    }
+    result.log = "Gioco incluso nel launcher: scrittura di puzzle_fighter.exe...\n";
+    if (onLog) {
+        onLog(result.log);
+    }
+    std::error_code ec;
+    fs::create_directories(install, ec);
+    const fs::path dest = install / kGameExe;
+    std::ofstream out(dest, std::ios::binary | std::ios::trunc);
+    if (!out) {
+        result.ok = false;
+        result.message = "Impossibile scrivere puzzle_fighter.exe.";
+        return true;
+    }
+    out.write(static_cast<const char*>(data), static_cast<std::streamsize>(size));
+    out.close();
+    if (!out) {
+        result.ok = false;
+        result.message = "Impossibile scrivere puzzle_fighter.exe.";
+        return true;
+    }
+    result.ok = true;
+    result.code = 0;
+    result.message = "Gioco installato: puzzle_fighter.exe aggiornato accanto al launcher.";
+    return true;
+}
+#endif
+
 BuildResult build_game(const fs::path& install, const std::function<void(const std::string&)>& onLog) {
     BuildResult result;
+#ifdef _WIN32
+    if (install_embedded_game(install, result, onLog)) {
+        return result;
+    }
+#endif
     const fs::path project = project_root(install);
     if (project.empty()) {
         result.message = "Progetto cps2recomp non trovato accanto al launcher.";

@@ -83,7 +83,15 @@ if (-not (Test-Path $deps)) {
 }
 $sdlCmake = (Join-Path $staticSdl "lib\cmake\SDL3") -replace '\\', '/'
 $configure = @("-S", "$here", "-B", "$build", "-G", "Ninja", "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$out",
-    "-DSDL3_DIR=$sdlCmake", "-DZLIB_USE_STATIC_LIBS=ON", "-UZLIB_LIBRARY", "-UZLIB_LIBRARY_RELEASE", "-UZLIB_LIBRARY_DEBUG")
+    "-DSDL3_DIR=$sdlCmake", "-DZLIB_USE_STATIC_LIBS=ON", "-UZLIB_LIBRARY", "-UZLIB_LIBRARY_RELEASE", "-UZLIB_LIBRARY_DEBUG",
+    "-UFORK_EMBEDDED_GAME")
+$embeddedGame = Join-Path $project "build\puzzle_fighter\puzzle_fighter.exe"
+if (-not (Test-Path $embeddedGame)) {
+    $embeddedGame = Join-Path $out "puzzle_fighter.exe"
+}
+if (Test-Path $embeddedGame) {
+    $configure += "-DFORK_EMBEDDED_GAME=$($embeddedGame -replace '\\', '/')"
+}
 foreach ($pair in @(@("IMGUI", "imgui-src"), @("INTER", "inter-src"), @("STB", "stb-src"), @("LIBARCHIVE", "libarchive-src"))) {
     $dir = Join-Path $deps $pair[1]
     if (Test-Path $dir) {
