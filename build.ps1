@@ -8,6 +8,7 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 $here = $PSScriptRoot
 $gb = Split-Path -Parent $here
+$releaseTag = "v2.7.0-fork.4"
 function Find-Tools {
     $candidates = @()
     if ($env:RECOMP_TOOLS) { $candidates += $env:RECOMP_TOOLS }
@@ -106,3 +107,13 @@ foreach ($dll in @("SDL3.dll", "libzlib1.dll")) {
     Remove-Item (Join-Path $out $dll) -Force -ErrorAction SilentlyContinue
 }
 Write-Host "built $out\spf2t-launcher-fork.exe"
+
+# Release archive for RecompLauncher: the launcher and recomplauncher.json at the top of the zip
+$recomplauncher = Join-Path $here "recomplauncher.json"
+if (Test-Path $recomplauncher) {
+    Copy-Item $recomplauncher (Join-Path $out "recomplauncher.json") -Force
+    $archive = Join-Path $out "PuzzleRecomp-$releaseTag-Windows-x64.zip"
+    Remove-Item $archive -Force -ErrorAction SilentlyContinue
+    Compress-Archive -Path (Join-Path $out "spf2t-launcher-fork.exe"), (Join-Path $out "recomplauncher.json") -DestinationPath $archive
+    Write-Host "packaged $archive"
+}
