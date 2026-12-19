@@ -1,5 +1,7 @@
 # PuzzleRecomp — SPF2T Launcher Fork
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 Launcher for **Super Puzzle Fighter II Turbo** (native CPS-2 port) in one Windows executable:
 a first-run setup wizard plus the pages of the standard launcher.
 
@@ -57,6 +59,10 @@ If the ROM or game is missing, the wizard starts. The launcher opens after the b
 ```powershell
 .\build\spf2t-launcher-fork.exe --wizard
 ```
+
+## RecompLauncher
+
+The release archive includes `recomplauncher.json`. In RecompLauncher, Easy Setup asks for your ROM set, checks it and installs the game; Play starts the game directly. The launcher keeps its settings, saves and logs in the game's data folder when RecompLauncher runs it (`{data}`), and in its usual folder otherwise.
 
 ## License
 
