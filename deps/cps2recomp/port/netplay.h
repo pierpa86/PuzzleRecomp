@@ -556,6 +556,7 @@ private:
     std::future<HttpAnswer> quickAsking;
     uint64_t quickAskedAt = 0, quickCodeAt = 0;
     int quickRetries = 0; // (a quick match join that failed starts the search again, twice at most)
+    std::vector<std::string> quickTried; // (rooms quick match has already tried to join: not offered again)
     std::string secret;
     std::string invitation; // (hosting, --net-invite) what the service said came of it: Invitation()
     std::string crossed;    // (... "crossed": the code of the invited player's match to join instead: Crossed())

@@ -336,6 +336,84 @@ namespace {
         const size_t at = json.find("\"" + key + "\":");
         return at == std::string::npos ? 0 : static_cast<uint32_t>(strtoul(json.c_str() + at + key.size() + 3, nullptr, 10));
     }
+    // (the lobby's open matches: {"matches":[{...,"code","version","watching","ping"}, ...]}, online/src/index.js)
+    struct LobbyRoom {
+        std::string code, version;
+        bool watching = false;
+        int ping = -1; // (ms, the service's guess; -1 when it couldn't say)
+    };
+    std::vector<LobbyRoom> JsonLobbyRooms(const std::string &raw) {
+        std::vector<LobbyRoom> out;
+        // (whitespace outside the texts taken out, so that the fields are found however the answer is laid out)
+        std::string json;
+        bool quoted = false;
+        for (size_t i = 0; i < raw.size(); i++) {
+            const char c = raw[i];
+            if (quoted && c == '\\' && i + 1 < raw.size()) {
+                json += c;
+                json += raw[++i];
+                continue;
+            }
+            if (c == '"') {
+                quoted = !quoted;
+            } else if (!quoted && (c == ' ' || c == '\t' || c == '\r' || c == '\n')) {
+                continue;
+            }
+            json += c;
+        }
+        const size_t at = json.find("\"matches\":[");
+        if (at == std::string::npos) {
+            return out;
+        }
+        size_t i = json.find('[', at) + 1;
+        while (i < json.size()) {
+            const size_t open = json.find('{', i);
+            if (open == std::string::npos) {
+                break;
+            }
+            size_t close = open, depth = 0;
+            bool inString = false;
+            for (; close < json.size(); close++) {
+                const char c = json[close];
+                if (inString) {
+                    if (c == '\\') {
+                        close++;
+                    } else if (c == '"') {
+                        inString = false;
+                    }
+                    continue;
+                }
+                if (c == '"') {
+                    inString = true;
+                } else if (c == '{') {
+                    depth++;
+                } else if (c == '}' && --depth == 0) {
+                    break;
+                }
+            }
+            if (close >= json.size()) {
+                break;
+            }
+            const std::string one = json.substr(open, close - open + 1);
+            LobbyRoom room;
+            room.code = JsonText(one, "code");
+            room.version = JsonText(one, "version");
+            room.watching = JsonTrue(one, "watching");
+            const size_t pingAt = one.find("\"ping\":");
+            if (pingAt != std::string::npos) {
+                room.ping = atoi(one.c_str() + pingAt + 7);
+            }
+            if (!room.code.empty()) {
+                out.push_back(room);
+            }
+            const size_t next = json.find_first_not_of(" \t\r\n,", close + 1);
+            if (next == std::string::npos || json[next] == ']') {
+                break;
+            }
+            i = next;
+        }
+        return out;
+    }
 
     // The STUN binding request (RFC 5389): what address and port a server sees this socket's packets come from
     constexpr uint32_t kStunCookie = 0x2112A442;
@@ -1342,33 +1420,75 @@ bool Netplay::Introduce(uint64_t now, std::string &error) {
                 // (as Jelly Orbit Online's matchmaker: ask for up to four waiting public rooms of this game, measure
                 // the RTT to each room's Durable Object, then let the service pick the lowest (or make this machine
                 // the host). A question that gets no answer is tried again, twice at most.)
-                quickAsking = std::async(std::launch::async, [service, body] {
+                quickAsking = std::async(std::launch::async, [service, body, lobbyUrl = service + "/v1/lobby/" + PlayedId() +
+                                                                         "?protocol=" + std::to_string(kProtocol), tried = quickTried] {
+                    // (first the listed public rooms of this game: ping each open one, keeping the lowest; a new room is
+                    // made only when there is none to join)
+                    long long lobbyPing = 10000;
+                    std::string lobbyCode;
+                    const auto [listedLobby, lobbyBody] = Http("GET", lobbyUrl, "");
+                    if (listedLobby == 200) {
+                        std::vector<std::pair<std::string, int>> lobbyRooms;
+                        for (const LobbyRoom &room : JsonLobbyRooms(lobbyBody)) {
+                            if (room.watching || room.version != RECOMP_VERSION) {
+                                continue;
+                            }
+                            if (std::find(tried.begin(), tried.end(), room.code) != tried.end()) {
+                                continue;
+                            }
+                            lobbyRooms.push_back({room.code, room.ping});
+                        }
+                        std::stable_sort(lobbyRooms.begin(), lobbyRooms.end(), [](const auto &a, const auto &b) {
+                            return (a.second < 0 ? 1000 : a.second) < (b.second < 0 ? 1000 : b.second);
+                        });
+                        for (size_t i = 0; i < lobbyRooms.size() && i < 4; i++) {
+                            const auto started = std::chrono::steady_clock::now();
+                            const auto [status, ignored] = Http("GET", service + "/v1/quick/ping/" + lobbyRooms[i].first, "", 2);
+                            const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
+                            if (status == 200 && ms < lobbyPing) {
+                                lobbyPing = ms;
+                                lobbyCode = lobbyRooms[i].first;
+                            }
+                        }
+                    }
+                    const auto joinLobby = [&] {
+                        fprintf(stderr, "online: quick match: joining listed room %s (ping %lld ms)\n", Spaced(lobbyCode).c_str(), lobbyPing);
+                        return HttpAnswer{200, "{\"role\":\"join\",\"code\":\"" + lobbyCode + "\"}"};
+                    };
                     for (int attempt = 0; ; attempt++) {
                         std::vector<std::string> rooms;
                         const auto [listed, listBody] = Http("POST", service + "/v1/quick/candidates", body);
                         if (listed == 200) {
                             rooms = JsonList(listBody, "rooms");
                         } else if (listed != 0 && listed < 500) {
-                            return HttpAnswer{listed, listBody};
+                            return lobbyCode.empty() ? HttpAnswer{listed, listBody} : joinLobby();
                         } else if (attempt >= 2) {
-                            return HttpAnswer{listed, listBody};
+                            return lobbyCode.empty() ? HttpAnswer{listed, listBody} : joinLobby();
                         } else {
                             std::this_thread::sleep_for(std::chrono::milliseconds(1000));
                             continue;
                         }
                         std::string measurements;
+                        long long quickPing = 10000;
                         if (listed == 200) {
                             for (size_t i = 0; i < rooms.size() && i < 4; i++) {
                                 const auto started = std::chrono::steady_clock::now();
                                 const auto [status, ignored] = Http("GET", service + "/v1/quick/ping/" + rooms[i], "", 2);
                                 const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
                                 const long long ping = status == 200 && ms < 10000 ? ms : 10000;
+                                if (ping < quickPing) {
+                                    quickPing = ping;
+                                }
                                 measurements += (measurements.empty() ? "[" : ",") + std::string("{\"code\":\"") + rooms[i] +
                                                 "\",\"ping\":" + std::to_string(ping) + "}";
                             }
                             if (!measurements.empty()) {
                                 measurements += "]";
                             }
+                        }
+                        // (a listed room closer than any open quick room: join it; otherwise the service picks among quick rooms)
+                        if (!lobbyCode.empty() && lobbyPing <= quickPing) {
+                            return joinLobby();
                         }
                         const std::string asked = body.substr(0, body.size() - 1) + ",\"measurements\":" +
                                                   (measurements.empty() ? "[]" : measurements) + "}";
@@ -1437,6 +1557,7 @@ bool Netplay::Introduce(uint64_t now, std::string &error) {
                 error = "The online service did not give a match to join.";
                 return false;
             }
+            quickTried.push_back(joinCode); // (a retry does not pick the same room again)
             settings.hosting = false;
             Hello();
             waiting = "Joining match " + Spaced(joinCode);
