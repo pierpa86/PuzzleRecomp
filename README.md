@@ -16,7 +16,7 @@ Use `--wizard` to open the wizard again. The ROM is not included: you need your 
 ## Contents
 
 - `launcher/` — fork launcher sources (wizard, pages, assets)
-- `deps/cps2recomp/` — sources needed to build the launcher (shared launcher, `recomp-common`, `machine`, ROM description/check)
+- `deps/cps2recomp/` — bundled sources needed to build the launcher and to build the game from the wizard (shared launcher, `recomp-common`, `machine`, `port`, game build rules and tools)
 - `CMakeLists.txt`, `build.ps1` — build files
 - `LICENSE`, `THIRD_PARTY_NOTICES.md`
 
@@ -28,9 +28,8 @@ Use `--wizard` to open the wizard again. The ROM is not included: you need your 
   - `SDL3` for `x86_64-w64-mingw32`
   - `zlib`
 - Git Bash in `C:\Program Files\Git\bin\bash.exe` (used by the wizard to build the game)
-- The full `cps2recomp` project (for the wizard's **Build** step), in the parent folder or a nearby folder
 
-`build.ps1` looks for `.tools` in `RECOMP_TOOLS`, in the clone folder, in its parent folder, or in a nearby folder's `.tools`.
+The launcher and the game are built from this repository alone. `build.ps1` and the wizard look for `.tools` in `RECOMP_TOOLS`, in the clone folder, in its parent folder, or in a nearby folder's `.tools`.
 
 ## Build
 

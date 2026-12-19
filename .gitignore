@@ -1,1 +1,6 @@
 build/
+deps/cps2recomp/build/
+deps/cps2recomp/work/
+deps/cps2recomp/rom/
+**/__pycache__/
+*.pyc

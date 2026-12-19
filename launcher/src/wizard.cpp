@@ -198,11 +198,43 @@ fs::path project_root(const fs::path& install) {
         if (fs::is_regular_file(at / "cps2recomp" / "build.mk", ec) && fs::is_regular_file(at / "cps2recomp" / "Makefile", ec)) {
             return at / "cps2recomp";
         }
+        if (fs::is_regular_file(at / "deps" / "cps2recomp" / "build.mk", ec) &&
+            fs::is_regular_file(at / "deps" / "cps2recomp" / "Makefile", ec)) {
+            return at / "deps" / "cps2recomp";
+        }
         if (at == at.parent_path()) {
             break;
         }
     }
     return {};
+}
+
+// The toolchain (.tools: w64devkit, SDL3, zlib): RECOMP_TOOLS, beside the launcher or the project, in the parent
+// folder, or in a sibling folder's .tools
+fs::path find_tools(const fs::path& install) {
+    std::error_code ec;
+    std::vector<fs::path> candidates;
+    if (const char* env = std::getenv("RECOMP_TOOLS"); env && *env) {
+        candidates.push_back(fs::u8path(env));
+    }
+    const fs::path here = install.parent_path();
+    const fs::path up = here.parent_path();
+    candidates.push_back(install / ".tools");
+    candidates.push_back(here / ".tools");
+    candidates.push_back(up / ".tools");
+    if (!up.empty()) {
+        for (fs::directory_iterator it(up, ec), end; !ec && it != end; it.increment(ec)) {
+            if (it->is_directory(ec)) {
+                candidates.push_back(it->path() / ".tools");
+            }
+        }
+    }
+    for (const fs::path& one : candidates) {
+        if (fs::is_regular_file(one / "w64devkit" / "bin" / "cmake.exe", ec)) {
+            return one;
+        }
+    }
+    return up / ".tools";
 }
 
 #if defined(_WIN32)
@@ -239,13 +271,22 @@ BuildResult build_game(const fs::path& install, const std::function<void(const s
         result.message = "Progetto cps2recomp non trovato accanto al launcher.";
         return result;
     }
-    const fs::path tools = project.parent_path() / ".tools";
+    std::string rom;
+    if (!find_installed(rom)) {
+        result.message = "ROM valida non trovata in rom/puzzle_fighter.";
+        return result;
+    }
+    const fs::path tools = find_tools(install);
+    const std::string rom_arg = fs::u8path(rom).generic_u8string();
     const std::string script = "export PATH='" +
 #if defined(_WIN32)
-                               to_msys(tools / "w64devkit" / "bin") + ":" + to_msys(tools / "bin") + ":" + to_msys(tools / "shims") +
+                               to_msys(tools / "w64devkit" / "bin") + ":" + to_msys(tools / "bin") + ":" + to_msys(tools / "shims") + ":" +
+                               to_msys(tools / "SDL3" / "x86_64-w64-mingw32" / "bin") + ":" + to_msys(tools / "zlib" / "bin") +
 #else
                                (tools / "w64devkit" / "bin").generic_u8string() + ":" + (tools / "bin").generic_u8string() + ":" +
-                               (tools / "shims").generic_u8string() +
+                               (tools / "shims").generic_u8string() + ":" +
+                               (tools / "SDL3" / "x86_64-w64-mingw32" / "bin").generic_u8string() + ":" +
+                               (tools / "zlib" / "bin").generic_u8string() +
 #endif
                                ":/usr/bin:/bin':\"$PATH\"\n"
                                "export CMAKE_PREFIX_PATH='" +
@@ -258,7 +299,7 @@ BuildResult build_game(const fs::path& install, const std::function<void(const s
 #else
                                project.generic_u8string() +
 #endif
-                               "' && make GAME=puzzle_fighter NO_APP=1 port\n";
+                               "' && make GAME=puzzle_fighter NO_APP=1 port ROM='" + rom_arg + "'\n";
     result.log = "$ " + script;
     if (onLog) {
         onLog(result.log);
