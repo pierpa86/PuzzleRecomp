@@ -1,0 +1,171 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Super Puzzle Fighter II Turbo",
+  "repo": "pierpa86/PuzzleRecomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Super Puzzle Fighter II Turbo arcade ROM set (spf2t.zip, or spf2ta.zip for the Asia release).",
+      "help": "A .zip, .7z or .rar archive with its key file inside. The launcher checks every file's CRC32.",
+      "formats": [{ "type": "file", "extensions": ["zip", "7z", "rar"] }]
+    }
+  ],
+  "start": {
+    "program": ["spf2t-launcher-fork.exe"],
+    "args": ["--play"]
+  },
+  "prepare": {
+    "program": ["spf2t-launcher-fork.exe"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Checking your ROM set and installing the game",
+    "done": ["{install}/puzzle_fighter.exe", "{data}/rom/puzzle_fighter/installed.txt"],
+    "keeps_copy": true
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [{ "path": "{data}/settings.ini" }],
+      "ensure": { "features/preset": "enhanced" }
+    },
+    {
+      "id": "launcher",
+      "format": "ini",
+      "file": [{ "path": "{data}/launcher.ini" }],
+      "ensure": { "video/fullscreen": "0" }
+    }
+  ],
+  "folders": {
+    "game": [{ "path": "{data}/rom/puzzle_fighter" }],
+    "saves": [{ "path": "{data}/saves" }],
+    "logs": [{ "path": "{data}/logs" }]
+  },
+  "saves": ["{data}/saves"],
+  "actions": [
+    {
+      "id": "saves",
+      "label": "Open Saves Folder",
+      "help": "The board's settings memory, save states, ranking and replays.",
+      "open": "saves"
+    }
+  ],
+  "settings": [
+    {
+      "id": "fullscreen",
+      "label": "Full screen",
+      "in": "launcher",
+      "group": "Display",
+      "help": "Full screen fills your display. F11 switches while playing.",
+      "choices": [
+        { "label": "Windowed", "set": { "video/fullscreen": "0" } },
+        { "label": "Full screen", "set": { "video/fullscreen": "1" } }
+      ],
+      "defaults": { "video/fullscreen": "0" }
+    },
+    {
+      "id": "scaling",
+      "label": "Scaling",
+      "group": "Display",
+      "help": "Sharp keeps each pixel a crisp block. Smooth softens the picture.",
+      "choices": [
+        { "label": "Sharp", "set": { "features/display_scaling": "0" } },
+        { "label": "Whole pixels", "set": { "features/display_scaling": "1" } },
+        { "label": "Smooth", "set": { "features/display_scaling": "2" } }
+      ],
+      "defaults": { "features/display_scaling": "0" }
+    },
+    {
+      "id": "shape",
+      "label": "Picture shape",
+      "group": "Display",
+      "help": "4:3 is the arcade monitor's shape. Fill stretches the picture to the window.",
+      "choices": [
+        { "label": "4:3", "set": { "features/display_shape": "0" } },
+        { "label": "Square pixels", "set": { "features/display_shape": "1" } },
+        { "label": "Fill", "set": { "features/display_shape": "2" } }
+      ],
+      "defaults": { "features/display_shape": "0" }
+    },
+    {
+      "id": "window_size",
+      "label": "Window size",
+      "group": "Display",
+      "help": "How large the window opens. F11 goes full screen while playing.",
+      "choices": [
+        { "label": "3x", "set": { "features/window_size": "0" } },
+        { "label": "2x", "set": { "features/window_size": "1" } },
+        { "label": "4x", "set": { "features/window_size": "2" } },
+        { "label": "5x", "set": { "features/window_size": "3" } },
+        { "label": "6x", "set": { "features/window_size": "4" } }
+      ],
+      "defaults": { "features/window_size": "0" }
+    },
+    {
+      "id": "free_play",
+      "label": "Free play",
+      "group": "Game",
+      "help": "Start works without a coin.",
+      "choices": [
+        { "label": "Off", "set": { "features/free_play": "0" } },
+        { "label": "On", "set": { "features/free_play": "1" } }
+      ],
+      "defaults": { "features/free_play": "1" }
+    },
+    {
+      "id": "landing_guide",
+      "label": "Landing guide",
+      "group": "Game",
+      "help": "Shows where the pair you are steering would come to rest.",
+      "choices": [
+        { "label": "Off", "set": { "features/landing_guide": "0" } },
+        { "label": "On", "set": { "features/landing_guide": "1" } }
+      ],
+      "defaults": { "features/landing_guide": "0" }
+    },
+    {
+      "id": "hard_drop",
+      "label": "Up drops the pair",
+      "group": "Game",
+      "help": "Push up to drop the pair straight down at once. Off in online play.",
+      "choices": [
+        { "label": "Off", "set": { "features/hard_drop": "0" } },
+        { "label": "On", "set": { "features/hard_drop": "1" } }
+      ],
+      "defaults": { "features/hard_drop": "0" }
+    },
+    {
+      "id": "skip_intro",
+      "label": "Straight to the title",
+      "group": "Game",
+      "help": "Goes straight to the title, skipping the board's start and intro.",
+      "choices": [
+        { "label": "Off", "set": { "features/skip_intro": "0" } },
+        { "label": "On", "set": { "features/skip_intro": "1" } }
+      ],
+      "defaults": { "features/skip_intro": "0" }
+    },
+    {
+      "id": "custom_colours",
+      "label": "Custom colours",
+      "group": "Game",
+      "help": "Uses the colour files in the palettes folder; the game's own colours when it has none.",
+      "choices": [
+        { "label": "Off", "set": { "features/custom_colours": "0" } },
+        { "label": "On", "set": { "features/custom_colours": "1" } }
+      ],
+      "defaults": { "features/custom_colours": "1" }
+    },
+    {
+      "id": "keep_scores",
+      "label": "Keep the ranking",
+      "group": "Game",
+      "help": "Keeps the high score table from one play to the next.",
+      "choices": [
+        { "label": "Off", "set": { "features/keep_scores": "0" } },
+        { "label": "On", "set": { "features/keep_scores": "1" } }
+      ],
+      "defaults": { "features/keep_scores": "1" }
+    }
+  ]
+}
