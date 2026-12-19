@@ -38,6 +38,7 @@ set(OTHER_SET "spf2ta | Super Puzzle Fighter II Turbo (Asia 960529) | pzfa.03:3c
 set(GAMES_VERSION "2.7.0")
 
 find_package(SDL3 CONFIG REQUIRED)
+set(ZLIB_USE_STATIC_LIBS ON)
 find_package(ZLIB REQUIRED)
 include(FetchContent)
 set(RECOMP_ARCHIVE_RAR ON)

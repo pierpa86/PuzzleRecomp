@@ -277,6 +277,9 @@ BuildResult build_game(const fs::path& install, const std::function<void(const s
         return result;
     }
     const fs::path tools = find_tools(install);
+    std::error_code ec;
+    const fs::path staticSdl = install / "_sdl3";
+    const fs::path sdlPrefix = fs::is_regular_file(staticSdl / "lib" / "libSDL3.a", ec) ? staticSdl : tools / "SDL3" / "x86_64-w64-mingw32";
     const std::string rom_arg = fs::u8path(rom).generic_u8string();
     const std::string script = "export PATH='" +
 #if defined(_WIN32)
@@ -290,8 +293,9 @@ BuildResult build_game(const fs::path& install, const std::function<void(const s
 #endif
                                ":/usr/bin:/bin':\"$PATH\"\n"
                                "export CMAKE_PREFIX_PATH='" +
-                               (tools / "SDL3" / "x86_64-w64-mingw32").generic_u8string() + ";" + (tools / "zlib").generic_u8string() +
+                               sdlPrefix.generic_u8string() + ";" + (tools / "zlib").generic_u8string() +
                                "'\n"
+                               "export RECOMP_SDL3_DIR='" + (sdlPrefix / "lib" / "cmake" / "SDL3").generic_u8string() + "'\n"
                                "export LDFLAGS='-static'\n"
                                "cd '" +
 #if defined(_WIN32)
@@ -415,8 +419,7 @@ BuildResult build_game(const fs::path& install, const std::function<void(const s
         result.message = "Compilazione non riuscita (codice " + std::to_string(result.code) + ").";
         return result;
     }
-    // The built game and the DLLs it needs go beside this launcher
-    std::error_code ec;
+    // The built game goes beside this launcher
     const fs::path built = project / "build" / "puzzle_fighter";
     const fs::path builtExe = built / kGameExe;
     const fs::path destExe = install / kGameExe;

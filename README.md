@@ -6,7 +6,7 @@ a first-run setup wizard plus the pages of the standard launcher.
 The wizard has 3 steps:
 1. **ROM**: choose your `spf2t.zip` (or `spf2ta.zip`) file; it is copied to `build\rom\puzzle_fighter\`.
 2. **CRC check**: verifies the ROM files without showing the file list.
-3. **Build**: builds the game with the project's changes and copies `puzzle_fighter.exe` and the DLLs beside the launcher.
+3. **Build**: builds the game with the project's changes and copies `puzzle_fighter.exe` beside the launcher.
 
 When the ROM and game are ready, the wizard closes and the first launcher page opens:
 **Game** (Play and Play Online), **Game Settings** (ROM, display, sound, board options),
@@ -25,8 +25,8 @@ Use `--wizard` to open the wizard again. The ROM is not included: you need your 
 - Windows with PowerShell
 - `.tools` toolchain with:
   - `w64devkit` (compiler, CMake, Ninja)
-  - `SDL3` for `x86_64-w64-mingw32`
-  - `zlib`
+  - `zlib` (headers and static library)
+- SDL3 3.4.16 source is downloaded once and built statically by `build.ps1`.
 - Git Bash in `C:\Program Files\Git\bin\bash.exe` (used by the wizard to build the game)
 
 The launcher and the game are built from this repository alone. `build.ps1` and the wizard look for `.tools` in `RECOMP_TOOLS`, in the clone folder, in its parent folder, or in a nearby folder's `.tools`.
@@ -37,11 +37,7 @@ The launcher and the game are built from this repository alone. `build.ps1` and 
 .\build.ps1
 ```
 
-The script configures CMake in a temp folder (it downloads ImGui, Inter, stb and libarchive by itself if no cache is found) and writes to `build\`:
-
-- `spf2t-launcher-fork.exe`
-- `SDL3.dll`
-- `libzlib1.dll`
+The script configures CMake in a temp folder (it downloads ImGui, Inter, stb and libarchive by itself if no cache is found) and writes a single self-contained executable to `build\spf2t-launcher-fork.exe`: SDL3, zlib and libarchive are linked inside, so no DLL is needed.
 
 To use a toolchain in a different location:
 
